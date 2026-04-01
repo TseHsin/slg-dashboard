@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SLG 游戏数据统计看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            color: #333;
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1em;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card h3 {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-card .value {
+            color: #333;
+            font-size: 2.5em;
+            font-weight: bold;
+        }
+
+        .stat-card .change {
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        .change.positive { color: #10b981; }
+        .change.negative { color: #ef4444; }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chart-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .chart-card h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+        }
+
+        .table-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow-x: auto;
+        }
+
+        .table-card h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #f8f9fa;
+            color: #333;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85em;
+            letter-spacing: 0.5px;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        .rank {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .rank-1 { color: #fbbf24; }
+        .rank-2 { color: #9ca3af; }
+        .rank-3 { color: #b45309; }
+
+        .game-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        select, input {
+            padding: 12px 15px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        select:focus, input:focus {
+            border-color: #667eea;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .last-update {
+            text-align: right;
+            color: #999;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎮 SLG 游戏数据统计看板</h1>
+            <p class="subtitle">实时监控主流 SLG 游戏市场表现</p>
+            <p class="last-update" id="lastUpdate">最后更新：--</p>
+        </header>
+
+        <div class="controls">
+            <button onclick="fetchData()" id="refreshBtn">🔄 刷新数据</button>
+            <select id="platformSelect" onchange="filterData()">
+                <option value="all">全平台</option>
+                <option value="ios">iOS</option>
+                <option value="android">Android</option>
+            </select>
+            <select id="regionSelect" onchange="filterData()">
+                <option value="all">全球</option>
+                <option value="cn">中国大陆</option>
+                <option value="us">美国</option>
+                <option value="jp">日本</option>
+                <option value="kr">韩国</option>
+            </select>
+            <input type="text" id="searchInput" placeholder="搜索游戏名称..." onkeyup="filterData()">
+        </div>
+
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <h3>📊 监控游戏数</h3>
+                <div class="value" id="totalGames">-</div>
+                <div class="change positive">正在加载...</div>
+            </div>
+            <div class="stat-card">
+                <h3>💰 总营收 (月)</h3>
+                <div class="value" id="totalRevenue">-</div>
+                <div class="change positive" id="revenueChange">正在加载...</div>
+            </div>
+            <div class="stat-card">
+                <h3>📥 总下载量 (月)</h3>
+                <div class="value" id="totalDownloads">-</div>
+                <div class="change positive" id="downloadsChange">正在加载...</div>
+            </div>
+            <div class="stat-card">
+                <h3>👥 总活跃用户</h3>
+                <div class="value" id="totalUsers">-</div>
+                <div class="change positive" id="usersChange">正在加载...</div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3>📈 营收 TOP10 (本月)</h3>
+                <canvas id="revenueChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>📥 下载量 TOP10 (本月)</h3>
+                <canvas id="downloadsChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>⭐ 平均评分对比</h3>
+                <canvas id="ratingChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>👥 MAU 分布</h3>
+                <canvas id="mauChart"></canvas>
+            </div>
+        </div>
+
+        <div class="table-card">
+            <h3>📋 详细数据列表</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>排名</th>
+                        <th>游戏名称</th>
+                        <th>厂商</th>
+                        <th>平台</th>
+                        <th>月下载量</th>
+                        <th>月营收 ($)</th>
+                        <th>MAU</th>
+                        <th>评分</th>
+                        <th>榜单排名</th>
+                    </tr>
+                </thead>
+                <tbody id="dataTableBody">
+                    <tr>
+                        <td colspan="9" class="loading">
+                            <div class="spinner"></div>
+                            正在加载数据...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 全局数据存储
+        let allGames = [];
+        let filteredGames = [];
+        let charts = {};
+
+        // 模拟数据（实际使用时替换为真实 API 调用）
+        function getMockData() {
+            return [
+                {
+                    name: "万国觉醒",
+                    publisher: "莉莉丝",
+                    platform: "ios",
+                    region: "cn",
+                    downloads: 2500000,
+                    revenue: 45000000,
+                    mau: 8500000,
+                    rating: 4.6,
+                    reviews: 125000,
+                    rank: 1
+                },
+                {
+                    name: "State of Survival",
+                    publisher: "FunPlus",
+                    platform: "ios",
+                    region: "us",
+                    downloads: 1800000,
+                    revenue: 38000000,
+                    mau: 6200000,
+                    rating: 4.5,
+                    reviews: 98000,
+                    rank: 2
+                },
+                {
+                    name: "Puzzles & Survival",
+                    publisher: "三七互娱",
+                    platform: "android",
+                    region: "jp",
+                    downloads: 3200000,
+                    revenue: 32000000,
+                    mau: 7800000,
+                    rating: 4.4,
+                    reviews: 156000,
+                    rank: 3
+                },
+                {
+                    name: "Age of Z Origins",
+                    publisher: "Camel Games",
+                    platform: "ios",
+                    region: "kr",
+                    downloads: 1500000,
+                    revenue: 28000000,
+                    mau: 5100000,
+                    rating: 4.3,
+                    reviews: 87000,
+                    rank: 5
+                },
+                {
+                    name: "Top War",
+                    publisher: "江娱互动",
+                    platform: "android",
+                    region: "us",
+                    downloads: 2100000,
+                    revenue: 25000000,
+                    mau: 6800000,
+                    rating: 4.5,
+                    reviews: 112000,
+                    rank: 4
+                },
+                {
+                    name: "Evony",
+                    publisher: "TG Inc.",
+                    platform: "ios",
+                    region: "us",
+                    downloads: 1200000,
+                    revenue: 22000000,
+                    mau: 4500000,
+                    rating: 4.2,
+                    reviews: 76000,
+                    rank: 7
+                },
+                {
+                    name: "King of Avalon",
+                    publisher: "FunPlus",
+                    platform: "android",
+                    region: "cn",
+                    downloads: 1900000,
+                    revenue: 20000000,
+                    mau: 5600000,
+                    rating: 4.4,
+                    reviews: 95000,
+                    rank: 6
+                },
+                {
+                    name: "Rise of Kingdoms",
+                    publisher: "莉莉丝",
+                    platform: "ios",
+                    region: "jp",
+                    downloads: 1600000,
+                    revenue: 18000000,
+                    mau: 4900000,
+                    rating: 4.6,
+                    reviews: 89000,
+                    rank: 8
+                },
+                {
+                    name: "Last Shelter",
+                    publisher: "龙创悦动",
+                    platform: "android",
+                    region: "kr",
+                    downloads: 1400000,
+                    revenue: 16000000,
+                    mau: 4200000,
+                    rating: 4.3,
+                    reviews: 72000,
+                    rank: 9
+                },
+                {
+                    name: "Clash of Kings",
+                    publisher: "智明星通",
+                    platform: "ios",
+                    region: "us",
+                    downloads: 980000,
+                    revenue: 14000000,
+                    mau: 3800000,
+                    rating: 4.1,
+                    reviews: 65000,
+                    rank: 10
+                }
+            ];
+        }
+
+        // 格式化数字
+        function formatNumber(num) {
+            if (num >= 1000000000) {
+                return (num / 1000000000).toFixed(2) + 'B';
+            } else if (num >= 1000000) {
+                return (num / 1000000).toFixed(2) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toString();
+        }
+
+        // 格式化货币
+        function formatCurrency(num) {
+            return '$' + formatNumber(num);
+        }
+
+        // 更新统计数据
+        function updateStats() {
+            const total = filteredGames.length;
+            const revenue = filteredGames.reduce((sum, g) => sum + g.revenue, 0);
+            const downloads = filteredGames.reduce((sum, g) => sum + g.downloads, 0);
+            const mau = filteredGames.reduce((sum, g) => sum + g.mau, 0);
+
+            document.getElementById('totalGames').textContent = total;
+            document.getElementById('totalRevenue').textContent = formatCurrency(revenue);
+            document.getElementById('totalDownloads').textContent = formatNumber(downloads);
+            document.getElementById('totalUsers').textContent = formatNumber(mau);
+
+            // 模拟变化百分比
+            document.getElementById('revenueChange').textContent = '+12.5% 较上月';
+            document.getElementById('downloadsChange').textContent = '+8.3% 较上月';
+            document.getElementById('usersChange').textContent = '+5.7% 较上月';
+        }
+
+        // 创建图表
+        function createCharts() {
+            // 营收 TOP10
+            const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+            const top10Revenue = [...filteredGames].sort((a, b) => b.revenue - a.revenue).slice(0, 10);
+            
+            if (charts.revenue) charts.revenue.destroy();
+            charts.revenue = new Chart(revenueCtx, {
+                type: 'bar',
+                data: {
+                    labels: top10Revenue.map(g => g.name),
+                    datasets: [{
+                        label: '月营收 ($)',
+                        data: top10Revenue.map(g => g.revenue),
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: value => '$' + value / 1000000 + 'M'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 下载量 TOP10
+            const downloadsCtx = document.getElementById('downloadsChart').getContext('2d');
+            const top10Downloads = [...filteredGames].sort((a, b) => b.downloads - a.downloads).slice(0, 10);
+            
+            if (charts.downloads) charts.downloads.destroy();
+            charts.downloads = new Chart(downloadsCtx, {
+                type: 'bar',
+                data: {
+                    labels: top10Downloads.map(g => g.name),
+                    datasets: [{
+                        label: '月下载量',
+                        data: top10Downloads.map(g => g.downloads),
+                        backgroundColor: 'rgba(118, 75, 162, 0.8)',
+                        borderColor: 'rgba(118, 75, 162, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: value => formatNumber(value)
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 评分对比
+            const ratingCtx = document.getElementById('ratingChart').getContext('2d');
+            const sortedByRating = [...filteredGames].sort((a, b) => b.rating - a.rating).slice(0, 10);
+            
+            if (charts.rating) charts.rating.destroy();
+            charts.rating = new Chart(ratingCtx, {
+                type: 'radar',
+                data: {
+                    labels: sortedByRating.map(g => g.name),
+                    datasets: [{
+                        label: '评分',
+                        data: sortedByRating.map(g => g.rating),
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        borderColor: 'rgba(16, 185, 129, 1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: 'rgba(16, 185, 129, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        r: {
+                            min: 0,
+                            max: 5
+                        }
+                    }
+                }
+            });
+
+            // MAU 分布
+            const mauCtx = document.getElementById('mauChart').getContext('2d');
+            
+            if (charts.mau) charts.mau.destroy();
+            charts.mau = new Chart(mauCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['>500 万', '200-500 万', '<200 万'],
+                    datasets: [{
+                        data: [
+                            filteredGames.filter(g => g.mau > 5000000).length,
+                            filteredGames.filter(g => g.mau >= 2000000 && g.mau <= 5000000).length,
+                            filteredGames.filter(g => g.mau < 2000000).length
+                        ],
+                        backgroundColor: [
+                            'rgba(102, 126, 234, 0.8)',
+                            'rgba(118, 75, 162, 0.8)',
+                            'rgba(16, 185, 129, 0.8)'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新表格
+        function updateTable() {
+            const tbody = document.getElementById('dataTableBody');
+            const sorted = [...filteredGames].sort((a, b) => a.rank - b.rank);
+            
+            tbody.innerHTML = sorted.map((game, index) => `
+                <tr>
+                    <td class="rank rank-${index + 1 <= 3 ? index + 1 : ''}">#${index + 1}</td>
+                    <td class="game-name">${game.name}</td>
+                    <td>${game.publisher}</td>
+                    <td>${game.platform.toUpperCase()}</td>
+                    <td>${formatNumber(game.downloads)}</td>
+                    <td>${formatCurrency(game.revenue)}</td>
+                    <td>${formatNumber(game.mau)}</td>
+                    <td>⭐ ${game.rating}</td>
+                    <td>#${game.rank}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 筛选数据
+        function filterData() {
+            const platform = document.getElementById('platformSelect').value;
+            const region = document.getElementById('regionSelect').value;
+            const search = document.getElementById('searchInput').value.toLowerCase();
+
+            filteredGames = allGames.filter(game => {
+                const matchPlatform = platform === 'all' || game.platform === platform;
+                const matchRegion = region === 'all' || game.region === region;
+                const matchSearch = game.name.toLowerCase().includes(search) || 
+                                   game.publisher.toLowerCase().includes(search);
+                return matchPlatform && matchRegion && matchSearch;
+            });
+
+            updateStats();
+            createCharts();
+            updateTable();
+        }
+
+        // 获取数据（模拟）
+        async function fetchData() {
+            const btn = document.getElementById('refreshBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ 加载中...';
+
+            try {
+                // TODO: 替换为真实的 API 调用
+                // const response = await fetch('YOUR_API_ENDPOINT');
+                // allGames = await response.json();
+                
+                // 模拟网络延迟
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                allGames = getMockData();
+                
+                filteredGames = [...allGames];
+                updateStats();
+                createCharts();
+                updateTable();
+
+                document.getElementById('lastUpdate').textContent = 
+                    '最后更新：' + new Date().toLocaleString('zh-CN');
+            } catch (error) {
+                console.error('数据加载失败:', error);
+                alert('数据加载失败，请稍后重试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 刷新数据';
+            }
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchData();
+        });
+    </script>
+</body>
+</html>
